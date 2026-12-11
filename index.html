@@ -23,14 +23,14 @@
 /* Layout: one thumb-width column; header with day + progress, two tabs (Today, Plans), big tap rows */
 :root {
   --bg: #EEF1F4; --surface: #FFFFFF; --fg: #17202B; --muted: #66717F; --line: #DCE2E8; --field: #F5F7F9;
-  --morning: #D9822B; --work: #2F6FD6; --night: #6A55C9; --done: #2E9B6A; --danger: #C8433A;
+  --morning: #D9822B; --work: #2F6FD6; --night: #6A55C9; --leave: #0E8C8C; --done: #2E9B6A; --danger: #C8433A;
   --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
   --body: "Figtree", -apple-system, system-ui, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root {
   --bg: #0E1217; --surface: #171C23; --fg: #E9EDF2; --muted: #8D98A6; --line: #262E38; --field: #11161C;
-  --morning: #F0A04B; --work: #6A9CF0; --night: #9C8AF0; --done: #4CC08A; --danger: #F07068; color-scheme: dark } }
+  --morning: #F0A04B; --work: #6A9CF0; --night: #9C8AF0; --leave: #3FC1C1; --done: #4CC08A; --danger: #F07068; color-scheme: dark } }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { max-width: 100%; overflow-x: hidden; }
@@ -146,6 +146,14 @@ li.on .lbl > span { color: var(--muted); text-decoration: line-through; }
 .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
 .allset { text-align: center; font-family: var(--display); font-size: 18px; color: var(--done); }
 .loading { text-align: center; color: var(--muted); padding: 40px 0; }
+#segSection { grid-template-columns: repeat(4, 1fr); }
+.quick { flex-wrap: wrap; }
+.quick #qTitle { flex: 1 1 100%; }
+.quick #qTime { flex: 1 1 0; width: 0; padding: 9px 8px; font-size: 15px; }
+.tm { flex: none; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lbl small.od { color: var(--danger); }
+section.overdue > h2 .when { color: var(--danger); }
+.hint { margin: -6px 0 0; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -204,7 +212,8 @@ li.on .lbl > span { color: var(--muted); text-decoration: line-through; }
     <div class="msg err" id="todayMsg" hidden></div>
     <form class="card quick" id="quickForm" autocomplete="off">
       <input id="qTitle" maxlength="120" placeholder="Add a task for today" aria-label="New task for this day">
-      <select id="qSection" aria-label="Morning or night"><option value="morning">Morning</option><option value="night">Night</option></select>
+      <select id="qSection" aria-label="Which routine"><option value="morning">Morning</option><option value="leave">Leaving</option><option value="night">Night</option></select>
+      <input id="qTime" type="time" aria-label="Time (optional)" title="Time (optional)">
       <button class="btn primary" type="submit">Add</button>
     </form>
     <div id="lists" style="display:grid;gap:16px"></div>
@@ -221,9 +230,11 @@ li.on .lbl > span { color: var(--muted); text-decoration: line-through; }
       <h2 id="formTitle">Add a plan</h2>
       <label class="f">What to do <input id="pTitle" required maxlength="120" placeholder="e.g. Gym, Call mom, Edit video"></label>
       <label class="f">Detail (optional) <input id="pNote" maxlength="120" placeholder="e.g. 30 minutes"></label>
+      <label class="f">Time (optional) <input id="pTime" type="time"></label>
+      <p class="muted hint">With a time, you get a notification then if it's not ticked yet. <button class="btn link" id="clearTime" type="button" style="padding:0 2px;font-size:12px">Clear time</button></p>
       <div class="f" style="display:grid;gap:6px;font-size:14px;font-weight:600">Goes in
         <div class="seg" id="segSection">
-          <button type="button" data-v="morning">Morning</button><button type="button" data-v="work">Work</button><button type="button" data-v="night">Night</button>
+          <button type="button" data-v="morning">Morning</button><button type="button" data-v="leave">Leaving</button><button type="button" data-v="work">Work</button><button type="button" data-v="night">Night</button>
         </div>
       </div>
       <div class="f" style="display:grid;gap:6px;font-size:14px;font-weight:600">Repeat
@@ -249,9 +260,10 @@ li.on .lbl > span { color: var(--muted); text-decoration: line-through; }
     <div id="planList" style="display:grid;gap:16px"></div>
     <div class="card form" id="remindCard">
       <h2>Smart reminders <span class="status" id="smartStatus">Off</span></h2>
-      <p class="muted" style="margin:0">At these times you get a notification only if tasks in that list are still unticked.</p>
+      <p class="muted" style="margin:0">At these times you get a notification only if tasks in that list are still unticked. The work reminder also tells you about overdue tasks. Tasks with their own time remind you at that time.</p>
       <div class="times">
         <label class="f">Morning <input type="time" id="tMorning" value="08:00"></label>
+        <label class="f">Before leaving <input type="time" id="tLeave" value="09:30"></label>
         <label class="f">Work <input type="time" id="tWork" value="11:00"></label>
         <label class="f">Night <input type="time" id="tNight" value="21:30"></label>
       </div>
@@ -265,7 +277,7 @@ li.on .lbl > span { color: var(--muted); text-decoration: line-through; }
       <a class="btn" href="reminders.ics">Add fixed daily reminders to Calendar</a>
       <hr class="sep">
       <h2>Home Screen widget</h2>
-      <p class="muted" style="margin:0">Show your full list on the Home Screen or Lock Screen with the free <b>Scriptable</b> app. In the widget's <b>Parameter</b> box type <b>work</b> for only Work &amp; To-do, <b>routine</b> for only your routine, <b>all</b> for both, or leave it empty to show your routine before 10 am and your work from 10 am. On the Lock Screen, add a second widget with <b>work 2</b> or <b>routine 2</b> to see the next 3 tasks.</p>
+      <p class="muted" style="margin:0">Show your full list on the Home Screen or Lock Screen with the free <b>Scriptable</b> app. In the widget's <b>Parameter</b> box type <b>work</b> for only Work &amp; To-do, <b>routine</b> for only your routine, <b>leave</b> for only your Before leaving checklist, <b>all</b> for everything, or leave it empty to show your routine before 10 am and your work from 10 am. On the Lock Screen, add a second widget with <b>work 2</b> or <b>routine 2</b> to see the next 3 tasks.</p>
       <button class="btn" id="widgetBtn" type="button">Copy widget code</button>
       <textarea id="widgetCode" hidden readonly rows="6" aria-label="Widget code"></textarea>
       <div class="msg" id="widgetMsg" hidden></div>
@@ -293,10 +305,12 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth:
 
 const SECTIONS = [
   { id: 'morning', name: 'Morning routine', when: 'Wake up', c: '--morning' },
+  { id: 'leave', name: 'Before leaving', when: 'At the door', c: '--leave' },
   { id: 'work', name: 'Work & To-do', when: 'This day', c: '--work' },
   { id: 'night', name: 'Night routine', when: 'Wind down', c: '--night' },
 ];
-const TAB_SECTIONS = { routine: ['morning', 'night'], work: ['work'] };
+const TAB_SECTIONS = { routine: ['morning', 'leave', 'night'], work: ['work'] };
+const OVERDUE_DAYS = 60;
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const STARTER = [
   ['morning', 'Drink a glass of water', ''], ['morning', 'Brush teeth', ''], ['morning', 'Wash face with cleanser', 'Skin care'],
@@ -314,6 +328,7 @@ const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Da
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 
 let user = null, plans = [], done = new Set(); // done holds "planId|day"
+let everDone = new Set(); // one-off plans ticked on some day before today
 let view = new Date(); view.setHours(0, 0, 0, 0);
 let tab = 'routine', armed = null;
 
@@ -329,6 +344,15 @@ function repeatText(p) {
   if (p.repeat === 'days') { const ds = (p.days || []).slice().sort(); return ds.length === 7 ? 'Every day' : ds.length ? ds.map(i => DAYS[i]).join(', ') : 'No days'; }
   return 'Every day';
 }
+const todayKey = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return key(t); };
+const fmtTime = t => { if (!t) return ''; const [h, m] = String(t).split(':').map(Number); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' am' : ' pm'); };
+const shortDate = k => fromKey(k).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+// one-off tasks from earlier days (last 60) that were never ticked
+function overdueList() {
+  const t = todayKey(), from = key(addDays(fromKey(t), -OVERDUE_DAYS));
+  return plans.filter(p => p.repeat === 'once' && p.on_date && p.on_date < t && p.on_date >= from && !everDone.has(p.id))
+    .sort((a, b) => a.on_date < b.on_date ? -1 : a.on_date > b.on_date ? 1 : 0);
+}
 function err(el, e) { $(el).textContent = (e && e.message) ? e.message : String(e); $(el).hidden = false; }
 
 // ---------- data ----------
@@ -341,8 +365,15 @@ async function loadDone() {
   const { data, error } = await db.from('completions').select('plan_id,day').gte('day', from).lte('day', to);
   if (error) throw error; done = new Set((data || []).map(r => r.plan_id + '|' + r.day));
 }
+async function loadEver() {
+  const t = todayKey(), from = key(addDays(fromKey(t), -OVERDUE_DAYS));
+  const ids = plans.filter(p => p.repeat === 'once' && p.on_date && p.on_date < t && p.on_date >= from).map(p => p.id);
+  if (!ids.length) { everDone = new Set(); return; }
+  const { data, error } = await db.from('completions').select('plan_id').lt('day', t).in('plan_id', ids);
+  if (error) throw error; everDone = new Set((data || []).map(r => r.plan_id));
+}
 async function refresh() {
-  try { $('todayMsg').hidden = true; await Promise.all([loadPlans(), loadDone()]); }
+  try { $('todayMsg').hidden = true; await Promise.all([loadPlans(), loadDone()]); await loadEver(); }
   catch (e) { err('todayMsg', e); }
   render();
 }
@@ -382,19 +413,23 @@ function render() {
   $('week').innerHTML = w;
 
   $('starter').hidden = plans.length > 0;
-  $('lists').innerHTML = plans.length ? SECTIONS.filter(s => (TAB_SECTIONS[tab] || []).includes(s.id)).map(s => {
+  const od = isToday && tab !== 'plans' ? overdueList().filter(p => (TAB_SECTIONS[tab] || []).includes(p.section)) : [];
+  const odHtml = od.length ? `<section class="card sec overdue" style="--c:var(--danger)"><h2>Overdue<span class="when">Not done yet</span><small>${od.length}</small></h2><ul>` +
+    od.map(p => { const on = done.has(p.id + '|' + k);
+      return `<li class="pl ${on ? 'on' : ''}"><button class="row" type="button" data-tick="${p.id}" aria-pressed="${on}"><span class="box">${tick}</span><span class="lbl"><span>${esc(p.title)}</span><small class="od">From ${shortDate(p.on_date)}${p.section !== 'work' ? ' · ' + SECTIONS.find(s => s.id === p.section).name : ''}</small></span></button><button class="x${armed === 'od' + p.id ? ' armed' : ''}" type="button" data-drop="${p.id}" aria-label="Remove ${esc(p.title)}">${armed === 'od' + p.id ? 'Remove' : '×'}</button></li>`; }).join('') + '</ul></section>' : '';
+  $('lists').innerHTML = odHtml + (plans.length ? SECTIONS.filter(s => (TAB_SECTIONS[tab] || []).includes(s.id)).map(s => {
     const items = todays.filter(p => p.section === s.id);
     const sd = items.filter(p => done.has(p.id + '|' + k)).length;
     return `<section class="card sec" style="--c:var(${s.c})"><h2>${s.name}<span class="when">${s.when}</span><small>${sd}/${items.length}</small></h2>` +
       (items.length ? '<ul>' + items.map(p => { const on = done.has(p.id + '|' + k);
-        return `<li class="${on ? 'on' : ''}"><button class="row" type="button" data-tick="${p.id}" aria-pressed="${on}"><span class="box">${tick}</span><span class="lbl"><span>${esc(p.title)}</span>${p.note ? `<small>${esc(p.note)}</small>` : ''}</span></button></li>`; }).join('') + '</ul>'
+        return `<li class="${on ? 'on' : ''}"><button class="row" type="button" data-tick="${p.id}" aria-pressed="${on}"><span class="box">${tick}</span><span class="lbl"><span>${esc(p.title)}</span>${p.note ? `<small>${esc(p.note)}</small>` : ''}</span>${p.at_time ? `<span class="tm">${fmtTime(p.at_time)}</span>` : ''}</button></li>`; }).join('') + '</ul>'
         : `<div class="empty">${s.id === 'work' ? 'No work or to-dos for this day. Add one above.' : 'Nothing here yet. Add it in the Plans tab.'}</div>`) + '</section>';
-  }).join('') : '';
+  }).join('') : '');
 
   $('planList').innerHTML = SECTIONS.map(s => {
     const items = plans.filter(p => p.section === s.id);
     return `<section class="card sec" style="--c:var(${s.c})"><h2>${s.name}<span class="when">${items.length} plans</span></h2>` +
-      (items.length ? '<ul>' + items.map(p => `<li class="pl"><button class="row" type="button" data-edit="${p.id}"><span class="dot"></span><span class="lbl"><span>${esc(p.title)}</span>${p.note ? `<small>${esc(p.note)}</small>` : ''}</span><span class="tag">${esc(repeatText(p))}</span></button><button class="x${armed === p.id ? ' armed' : ''}" type="button" data-del="${p.id}" aria-label="Remove ${esc(p.title)}">${armed === p.id ? 'Remove' : '×'}</button></li>`).join('') + '</ul>'
+      (items.length ? '<ul>' + items.map(p => `<li class="pl"><button class="row" type="button" data-edit="${p.id}"><span class="dot"></span><span class="lbl"><span>${esc(p.title)}</span>${p.note ? `<small>${esc(p.note)}</small>` : ''}</span><span class="tag">${esc(repeatText(p))}${p.at_time ? ' · ' + fmtTime(p.at_time) : ''}</span></button><button class="x${armed === p.id ? ' armed' : ''}" type="button" data-del="${p.id}" aria-label="Remove ${esc(p.title)}">${armed === p.id ? 'Remove' : '×'}</button></li>`).join('') + '</ul>'
         : `<div class="empty">No plans here yet.</div>`) + '</section>';
   }).join('');
   $('resetCard').hidden = !plans.length;
@@ -402,6 +437,15 @@ function render() {
 
 // ---------- ticking ----------
 $('lists').addEventListener('click', async e => {
+  const x = e.target.closest('[data-drop]');
+  if (x) {
+    const id = x.dataset.drop;
+    if (armed !== 'od' + id) { armed = 'od' + id; render(); return; }
+    armed = null; const { error } = await db.from('plans').delete().eq('id', id);
+    if (error) return err('todayMsg', error);
+    return refresh();
+  }
+  if (armed) { armed = null; render(); }
   const b = e.target.closest('[data-tick]'); if (!b) return;
   const id = b.dataset.tick, day = key(view), k = id + '|' + day, was = done.has(k);
   was ? done.delete(k) : done.add(k); render();
@@ -435,9 +479,9 @@ $('jump').addEventListener('click', () => { try { $('jump').showPicker(); } catc
 $('jump').addEventListener('change', () => { if ($('jump').value) { view = fromKey($('jump').value); refresh(); } });
 $('quickForm').addEventListener('submit', async e => {
   e.preventDefault(); const title = $('qTitle').value.trim(); if (!title) return;
-  const { error } = await db.from('plans').insert({ title, note: '', section: tab === 'work' ? 'work' : $('qSection').value, repeat: 'once', on_date: key(view), sort: plans.length });
+  const { error } = await db.from('plans').insert({ title, note: '', section: tab === 'work' ? 'work' : $('qSection').value, repeat: 'once', on_date: key(view), at_time: $('qTime').value || null, sort: plans.length });
   if (error) return err('todayMsg', error);
-  $('qTitle').value = ''; await refresh();
+  $('qTitle').value = ''; $('qTime').value = ''; await refresh();
 });
 
 // ---------- plan form ----------
@@ -445,7 +489,7 @@ let form = {};
 function resetForm(p) {
   form = p ? { id: p.id, section: p.section, repeat: p.repeat, days: (p.days || []).slice(), on_date: p.on_date || key(view) }
            : { id: null, section: 'morning', repeat: 'daily', days: [view.getDay()], on_date: key(view) };
-  $('pTitle').value = p ? p.title : ''; $('pNote').value = p ? p.note : ''; $('pDate').value = form.on_date;
+  $('pTitle').value = p ? p.title : ''; $('pNote').value = p ? p.note : ''; $('pTime').value = p && p.at_time ? String(p.at_time).slice(0, 5) : ''; $('pDate').value = form.on_date;
   $('formTitle').textContent = p ? 'Edit plan' : 'Add a plan';
   $('saveBtn').textContent = p ? 'Save changes' : 'Add plan';
   $('cancelEdit').hidden = !p; $('delWrap').hidden = !p; $('delConfirm').hidden = true; $('formMsg').hidden = true;
@@ -475,13 +519,14 @@ $('planList').onclick = async e => {
   const b = e.target.closest('[data-edit]'); if (!b) return;
   resetForm(plans.find(p => p.id === b.dataset.edit)); $('planForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 $('cancelEdit').onclick = () => resetForm(null);
+$('clearTime').onclick = () => { $('pTime').value = ''; };
 $('planForm').addEventListener('submit', async e => {
   e.preventDefault(); $('formMsg').hidden = true;
   const title = $('pTitle').value.trim(); if (!title) return;
   if (form.repeat === 'days' && !form.days.length) return err('formMsg', 'Pick at least one day.');
   if (form.repeat === 'once' && !$('pDate').value) return err('formMsg', 'Pick a date.');
   const row = { title, note: $('pNote').value.trim(), section: form.section, repeat: form.repeat,
-    days: form.repeat === 'days' ? form.days : [], on_date: form.repeat === 'once' ? $('pDate').value : null };
+    days: form.repeat === 'days' ? form.days : [], on_date: form.repeat === 'once' ? $('pDate').value : null, at_time: $('pTime').value || null };
   $('saveBtn').disabled = true;
   const { error } = form.id ? await db.from('plans').update(row).eq('id', form.id)
                             : await db.from('plans').insert({ ...row, sort: plans.length });
@@ -530,7 +575,7 @@ async function loadSettings() {
 }
 async function paintReminders() {
   if (!settings) return;
-  $('tMorning').value = String(settings.morning).slice(0, 5); $('tWork').value = String(settings.work).slice(0, 5); $('tNight').value = String(settings.night).slice(0, 5);
+  $('tMorning').value = String(settings.morning).slice(0, 5); $('tLeave').value = String(settings.leave || '09:30').slice(0, 5); $('tWork').value = String(settings.work).slice(0, 5); $('tNight').value = String(settings.night).slice(0, 5);
   $('calLink').href = SUPABASE_URL.replace(/^https:/, 'webcal:') + '/functions/v1/calendar?t=' + settings.cal_token;
   const sub = await deviceSub(), on = settings.enabled && !!sub;
   $('smartStatus').textContent = on ? 'On for this phone' : settings.enabled ? 'On, not on this device' : 'Off';
@@ -541,12 +586,12 @@ async function paintReminders() {
 }
 async function saveTimes() {
   if (!settings) return;
-  const row = { morning: $('tMorning').value || '08:00', work: $('tWork').value || '11:00', night: $('tNight').value || '21:30', last_sent: {}, tz: tzName(), updated_at: new Date().toISOString() };
+  const row = { morning: $('tMorning').value || '08:00', leave: $('tLeave').value || '09:30', work: $('tWork').value || '11:00', night: $('tNight').value || '21:30', last_sent: {}, tz: tzName(), updated_at: new Date().toISOString() };
   const { data, error } = await db.from('reminder_settings').update(row).eq('user_id', user.id).select().single();
   if (error) return smartMsg(error.message, true);
   settings = data; smartMsg('Times saved.');
 }
-['tMorning', 'tWork', 'tNight'].forEach(id => $(id).addEventListener('change', saveTimes));
+['tMorning', 'tLeave', 'tWork', 'tNight'].forEach(id => $(id).addEventListener('change', saveTimes));
 $('smartBtn').onclick = async () => {
   smartMsg('');
   const sub = await deviceSub();
@@ -581,7 +626,7 @@ $('testBtn').onclick = async () => {
 if (canPush()) { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
 
 // ---------- home screen widget (Scriptable) ----------
-const WIDGET_SRC = "// Daily List widget (Scriptable).\n// Widget \"Parameter\":  work = only Work & To-do,  routine = only Morning + Night routine,\n//   empty = routine before 10 am and work from 10 am,  all = both together.\n// Works on the Home Screen (small / medium / large) and the Lock Screen (rectangular / round / inline).\n// Tapping it (When Interacting: Run Script) opens today's list here, where you can tick tasks without logging in.\nconst FEED = \"__FEED__\";\nconst SITE = \"https://nitishdangeti.github.io/todolist/\";\nconst C = { bg: \"#17202B\", muted: \"#8D98A6\", text: \"#E9EDF2\", dim: \"#5E6876\", morning: \"#F0A04B\", work: \"#6A9CF0\", night: \"#9C8AF0\", done: \"#4CC08A\" };\nconst NAMES = { morning: \"Morning\", work: \"Work & To-do\", night: \"Night\" };\nconst fam = config.widgetFamily || \"large\";\nconst raw = String(args.widgetParameter || (args.queryParameters && args.queryParameters.mode) || \"\").toLowerCase().trim();\n// \"work\" | \"routine\" | \"\" , optionally followed by a page number for the Lock Screen: \"work 2\"\nconst page = Math.max(1, parseInt((raw.match(/(\\d+)\\s*$/) || [])[1] || \"1\", 10));\nconst base = raw.replace(/\\s*\\d+\\s*$/, \"\").trim();\nconst mode = base === \"all\" ? \"\" : (base === \"\" || base === \"auto\") ? (new Date().getHours() < 10 ? \"routine\" : \"work\") : base;\n\nasync function load() {\n  try { const r = new Request(FEED + \"&n=\" + Date.now()); r.timeoutInterval = 15; return await r.loadJSON(); } catch (e) { return null; }\n}\nasync function toggle(id, done) {\n  try {\n    const r = new Request(FEED); r.method = \"POST\"; r.timeoutInterval = 15;\n    r.headers = { \"Content-Type\": \"application/json\" }; r.body = JSON.stringify({ plan_id: id, done: done });\n    return await r.loadJSON();\n  } catch (e) { return null; }\n}\nfunction sectionsFor(m) {\n  if (m === \"work\") return [\"work\"];\n  if (m === \"routine\") return [\"morning\", \"night\"];\n  const h = new Date().getHours();\n  return h < 12 ? [\"morning\", \"work\", \"night\"] : h < 18 ? [\"work\", \"morning\", \"night\"] : [\"night\", \"work\", \"morning\"];\n}\nfunction titleFor(m) { return m === \"work\" ? \"Work & To-do\" : m === \"routine\" ? \"Routine\" : \"Today\"; }\nfunction counts(d, secs) {\n  const its = (d.items || []).filter(i => secs.includes(i.section));\n  return { done: its.filter(i => i.done).length, total: its.length, its };\n}\n\n// ---------- Lock Screen ----------\nfunction lockWidget(d) {\n  const w = new ListWidget();\n  const secs = sectionsFor(mode);\n  if (!d || !d.items) { w.addText(\"Daily List: tap to open\"); return w; }\n  const c = counts(d, secs);\n  const label = mode === \"work\" ? \"Work\" : mode === \"routine\" ? \"Routine\" : \"Today\";\n  if (fam === \"accessoryInline\") {\n    const t = w.addText(label + \" \" + c.done + \"/\" + c.total + (c.total && c.done < c.total ? \" · \" + c.its.find(i => !i.done).title : \"\"));\n    return w;\n  }\n  if (fam === \"accessoryCircular\") {\n    w.addAccessoryWidgetBackground = true;\n    const dc = new DrawContext(); dc.size = new Size(60, 60); dc.opaque = false; dc.respectScreenScale = true;\n    const ring = (frac, a) => { const p = new Path(); const n = Math.max(1, Math.round(64 * frac)); const pts = [];\n      for (let i = 0; i <= n; i++) { const ang = -Math.PI / 2 + 2 * Math.PI * (frac * i / n); pts.push(new Point(30 + 25 * Math.cos(ang), 30 + 25 * Math.sin(ang))); }\n      p.addLines(pts); dc.addPath(p); dc.setStrokeColor(new Color(\"#FFFFFF\", a)); dc.setLineWidth(5); dc.strokePath(); };\n    ring(1, 0.25); if (c.total && c.done) ring(c.done / c.total, 1);\n    dc.setFont(Font.boldSystemFont(16)); dc.setTextColor(Color.white()); dc.setTextAlignedCenter();\n    dc.drawTextInRect(c.done + \"/\" + c.total, new Rect(0, 20, 60, 22));\n    w.backgroundImage = dc.getImage();\n    return w;\n  }\n  // accessoryRectangular: a title line + 3 unticked tasks. Page 2 shows tasks 4-6, page 3 shows 7-9 ...\n  const PER = 3;\n  const left = c.its.filter(i => !i.done);\n  const from = (page - 1) * PER, chunk = left.slice(from, from + PER), more = left.length - (from + PER);\n  const title = page === 1 ? label + \"  \" + c.done + \"/\" + c.total : label + \" · \" + (from + 1) + \"–\" + (from + PER);\n  const h = w.addText(title + (more > 0 ? \"  +\" + more : \"\")); h.font = Font.boldSystemFont(13); h.lineLimit = 1;\n  if (!c.total) { const t = w.addText(\"Nothing planned\"); t.font = Font.systemFont(12); }\n  else if (!left.length) { const t = w.addText(page === 1 ? \"All done ✓\" : \"\"); t.font = Font.systemFont(12); }\n  else if (!chunk.length) { const t = w.addText(\"Nothing more ✓\"); t.font = Font.systemFont(12); t.textOpacity = 0.7; }\n  else chunk.forEach(i => { const t = w.addText(\"○ \" + i.title); t.font = Font.systemFont(12); t.lineLimit = 1; });\n  return w;\n}\n\n// ---------- Home Screen ----------\nfunction homeWidget(d) {\n  const w = new ListWidget();\n  w.backgroundColor = new Color(C.bg);\n  w.setPadding(12, 14, 10, 14);\n  const secs = sectionsFor(mode);\n  const fs = fam === \"small\" ? 11 : 12;\n  const lineH = fs + 3.2;\n  const height = fam === \"small\" ? 158 : fam === \"medium\" ? 158 : 354;\n  const cols = fam === \"small\" ? 1 : 2;\n\n  // header\n  const head = w.addStack(); head.centerAlignContent();\n  const ht = head.addText(titleFor(mode)); ht.font = Font.boldSystemFont(fam === \"small\" ? 13 : 14); ht.textColor = new Color(C.text);\n  head.addSpacer(6);\n  if (d && d.items) {\n    const c = counts(d, secs);\n    const ct = head.addText(c.done + \"/\" + c.total); ct.font = Font.boldMonospacedSystemFont(fam === \"small\" ? 12 : 13);\n    ct.textColor = new Color(c.total && c.done === c.total ? C.done : C.muted);\n  }\n  head.addSpacer();\n  if (fam !== \"small\") {\n    const dt = head.addText(new Date().toLocaleDateString(\"en-GB\", { weekday: \"short\", day: \"numeric\", month: \"short\" }));\n    dt.font = Font.mediumSystemFont(11); dt.textColor = new Color(C.muted);\n  }\n  w.addSpacer(6);\n\n  if (!d || !d.items) {\n    const m = w.addText(\"Couldn't load your list. Tap to open it.\"); m.font = Font.systemFont(12); m.textColor = new Color(C.text);\n    w.addSpacer(); return w;\n  }\n\n  // build lines: section label (when showing more than one section) + every task, unticked first\n  const lines = [];\n  secs.forEach(s => {\n    const its = d.items.filter(i => i.section === s);\n    if (!its.length) return;\n    if (secs.length > 1) lines.push({ head: true, text: NAMES[s], col: C[s] });\n    its.filter(i => !i.done).forEach(i => lines.push({ text: i.title, col: C[s], done: false }));\n    its.filter(i => i.done).forEach(i => lines.push({ text: i.title, col: C[s], done: true }));\n  });\n  if (!lines.length) { const m = w.addText(\"Nothing planned for today.\"); m.font = Font.systemFont(12); m.textColor = new Color(C.muted); w.addSpacer(); return w; }\n\n  const perCol = Math.max(3, Math.floor((height - 12 - 10 - 26) / lineH));\n  const cap = perCol * cols;\n  let shown = lines;\n  if (lines.length > cap) { shown = lines.slice(0, cap - 1); shown.push({ more: true, text: \"+\" + (lines.length - cap + 1) + \" more · tap to see all\" }); }\n\n  const body = w.addStack(); body.layoutHorizontally(); body.topAlignContent();\n  const useCols = cols > 1 && shown.length > perCol ? cols : 1;\n  const per = Math.ceil(shown.length / useCols);\n  for (let k = 0; k < useCols; k++) {\n    const col = body.addStack(); col.layoutVertically(); col.spacing = 1.2;\n    shown.slice(k * per, (k + 1) * per).forEach(l => {\n      const row = col.addStack(); row.centerAlignContent(); row.spacing = 4;\n      if (l.head) { const t = row.addText(l.text.toUpperCase()); t.font = Font.boldSystemFont(fs - 2); t.textColor = new Color(l.col); return; }\n      if (l.more) { const t = row.addText(l.text); t.font = Font.italicSystemFont(fs - 1); t.textColor = new Color(C.muted); return; }\n      const m = row.addText(l.done ? \"✓\" : \"○\"); m.font = Font.boldSystemFont(fs); m.textColor = new Color(l.done ? C.done : l.col);\n      const t = row.addText(l.text); t.font = Font.systemFont(fs); t.lineLimit = 1; t.minimumScaleFactor = 0.8;\n      t.textColor = new Color(l.done ? C.dim : C.text);\n    });\n    if (k < useCols - 1) body.addSpacer(10);\n  }\n  w.addSpacer();\n  return w;\n}\n\n// ---------- the tick list (opens when you tap the widget) ----------\nasync function showList() {\n  const table = new UITable(); table.showSeparators = true;\n  let d = await load();\n  const secs = mode === \"work\" ? [\"work\"] : mode === \"routine\" ? [\"morning\", \"night\"] : [\"morning\", \"work\", \"night\"];\n  const draw = () => {\n    table.removeAllRows();\n    const top = new UITableRow(); top.isHeader = true; top.height = 64;\n    const sub = d && d.items ? secs.map(s => NAMES[s] + \" \" + counts(d, [s]).done + \"/\" + counts(d, [s]).total).join(\"   ·   \") : \"\";\n    const tt = top.addText(\"Daily List\", sub); tt.titleFont = Font.boldSystemFont(22); tt.subtitleColor = Color.gray();\n    table.addRow(top);\n    if (!d || !d.items) {\n      const r = new UITableRow(); r.addText(\"Couldn't load your list. Check your internet and try again.\"); table.addRow(r);\n    } else {\n      secs.forEach(key => {\n        const its = d.items.filter(i => i.section === key);\n        if (!its.length) return;\n        const h = new UITableRow(); h.isHeader = true; h.height = 40;\n        const ht = h.addText(key === \"work\" ? \"Work & To-do\" : NAMES[key] + \" routine\"); ht.titleColor = new Color(C[key]); ht.titleFont = Font.semiboldSystemFont(15);\n        table.addRow(h);\n        its.forEach(it => {\n          const r = new UITableRow(); r.height = 50; r.dismissOnSelect = false;\n          const mark = r.addText(it.done ? \"✓\" : \"○\"); mark.widthWeight = 12; mark.titleFont = Font.boldSystemFont(20);\n          mark.titleColor = new Color(it.done ? C.done : C[key]);\n          const name = r.addText(it.title); name.widthWeight = 88; name.titleFont = Font.systemFont(16);\n          if (it.done) name.titleColor = Color.gray();\n          r.onSelect = async () => {\n            it.done = !it.done; draw();\n            const res = await toggle(it.id, it.done);\n            if (res && res.items) d = res; else it.done = !it.done;\n            draw();\n          };\n          table.addRow(r);\n        });\n      });\n      if (!d.items.filter(i => secs.includes(i.section)).length) { const r = new UITableRow(); r.addText(\"Nothing planned for today.\"); table.addRow(r); }\n    }\n    const o = new UITableRow(); o.height = 50; o.dismissOnSelect = true;\n    const ot = o.addText(\"Open full list (add or edit plans)\"); ot.titleColor = new Color(C.work);\n    o.onSelect = () => Safari.open(SITE);\n    table.addRow(o);\n    table.reload();\n  };\n  draw();\n  await table.present(false);\n}\n\nif (config.runsInWidget || config.runsInAccessoryWidget) {\n  const d = await load();\n  const w = String(fam).startsWith(\"accessory\") ? lockWidget(d) : homeWidget(d);\n  w.url = \"scriptable:///run/\" + encodeURIComponent(Script.name()) + (mode ? \"?mode=\" + mode : \"\");\n  const ten = new Date(); ten.setHours(10, 0, 30, 0);\n  const soon = new Date(Date.now() + 15 * 60 * 1000);\n  w.refreshAfterDate = ten > new Date() && ten < soon ? ten : soon;\n  Script.setWidget(w);\n} else {\n  await showList();\n}\nScript.complete();\n";
+const WIDGET_SRC = "// Daily List widget (Scriptable).\n// Widget \"Parameter\":  work = only Work & To-do,  routine = Morning + Before leaving + Night,  leave = only Before leaving,\n//   empty = routine before 10 am and work from 10 am,  all = both together.\n// Works on the Home Screen (small / medium / large) and the Lock Screen (rectangular / round / inline).\n// Tapping it (When Interacting: Run Script) opens today's list here, where you can tick tasks without logging in.\nconst FEED = \"__FEED__\";\nconst SITE = \"https://nitishdangeti.github.io/todolist/\";\nconst C = { bg: \"#17202B\", muted: \"#8D98A6\", text: \"#E9EDF2\", dim: \"#5E6876\", morning: \"#F0A04B\", work: \"#6A9CF0\", night: \"#9C8AF0\", leave: \"#3FC1C1\", done: \"#4CC08A\" };\nconst NAMES = { morning: \"Morning\", leave: \"Before leaving\", work: \"Work & To-do\", night: \"Night\" };\nconst fam = config.widgetFamily || \"large\";\nconst raw = String(args.widgetParameter || (args.queryParameters && args.queryParameters.mode) || \"\").toLowerCase().trim();\n// \"work\" | \"routine\" | \"\" , optionally followed by a page number for the Lock Screen: \"work 2\"\nconst page = Math.max(1, parseInt((raw.match(/(\\d+)\\s*$/) || [])[1] || \"1\", 10));\nconst base = raw.replace(/\\s*\\d+\\s*$/, \"\").trim();\nconst mode = base === \"all\" ? \"\" : (base === \"\" || base === \"auto\") ? (new Date().getHours() < 10 ? \"routine\" : \"work\") : base;\n\nasync function load() {\n  try { const r = new Request(FEED + \"&n=\" + Date.now()); r.timeoutInterval = 15; return await r.loadJSON(); } catch (e) { return null; }\n}\nasync function toggle(id, done) {\n  try {\n    const r = new Request(FEED); r.method = \"POST\"; r.timeoutInterval = 15;\n    r.headers = { \"Content-Type\": \"application/json\" }; r.body = JSON.stringify({ plan_id: id, done: done });\n    return await r.loadJSON();\n  } catch (e) { return null; }\n}\nfunction sectionsFor(m) {\n  if (m === \"work\") return [\"work\"];\n  if (m === \"leave\") return [\"leave\"];\n  if (m === \"routine\") return [\"morning\", \"leave\", \"night\"];\n  const h = new Date().getHours();\n  return h < 12 ? [\"morning\", \"leave\", \"work\", \"night\"] : h < 18 ? [\"work\", \"morning\", \"leave\", \"night\"] : [\"night\", \"work\", \"morning\", \"leave\"];\n}\nfunction titleFor(m) { return m === \"work\" ? \"Work & To-do\" : m === \"routine\" ? \"Routine\" : m === \"leave\" ? \"Before leaving\" : \"Today\"; }\nfunction counts(d, secs) {\n  const its = (d.items || []).filter(i => secs.includes(i.section));\n  return { done: its.filter(i => i.done).length, total: its.length, its };\n}\n\n// ---------- Lock Screen ----------\nfunction lockWidget(d) {\n  const w = new ListWidget();\n  const secs = sectionsFor(mode);\n  if (!d || !d.items) { w.addText(\"Daily List: tap to open\"); return w; }\n  const c = counts(d, secs);\n  const label = mode === \"work\" ? \"Work\" : mode === \"routine\" ? \"Routine\" : mode === \"leave\" ? \"Leaving\" : \"Today\";\n  if (fam === \"accessoryInline\") {\n    const t = w.addText(label + \" \" + c.done + \"/\" + c.total + (c.total && c.done < c.total ? \" · \" + c.its.find(i => !i.done).title : \"\"));\n    return w;\n  }\n  if (fam === \"accessoryCircular\") {\n    w.addAccessoryWidgetBackground = true;\n    const dc = new DrawContext(); dc.size = new Size(60, 60); dc.opaque = false; dc.respectScreenScale = true;\n    const ring = (frac, a) => { const p = new Path(); const n = Math.max(1, Math.round(64 * frac)); const pts = [];\n      for (let i = 0; i <= n; i++) { const ang = -Math.PI / 2 + 2 * Math.PI * (frac * i / n); pts.push(new Point(30 + 25 * Math.cos(ang), 30 + 25 * Math.sin(ang))); }\n      p.addLines(pts); dc.addPath(p); dc.setStrokeColor(new Color(\"#FFFFFF\", a)); dc.setLineWidth(5); dc.strokePath(); };\n    ring(1, 0.25); if (c.total && c.done) ring(c.done / c.total, 1);\n    dc.setFont(Font.boldSystemFont(16)); dc.setTextColor(Color.white()); dc.setTextAlignedCenter();\n    dc.drawTextInRect(c.done + \"/\" + c.total, new Rect(0, 20, 60, 22));\n    w.backgroundImage = dc.getImage();\n    return w;\n  }\n  // accessoryRectangular: a title line + 3 unticked tasks. Page 2 shows tasks 4-6, page 3 shows 7-9 ...\n  const PER = 3;\n  const left = c.its.filter(i => !i.done);\n  const from = (page - 1) * PER, chunk = left.slice(from, from + PER), more = left.length - (from + PER);\n  const title = page === 1 ? label + \"  \" + c.done + \"/\" + c.total : label + \" · \" + (from + 1) + \"–\" + (from + PER);\n  const h = w.addText(title + (more > 0 ? \"  +\" + more : \"\")); h.font = Font.boldSystemFont(13); h.lineLimit = 1;\n  if (!c.total) { const t = w.addText(\"Nothing planned\"); t.font = Font.systemFont(12); }\n  else if (!left.length) { const t = w.addText(page === 1 ? \"All done ✓\" : \"\"); t.font = Font.systemFont(12); }\n  else if (!chunk.length) { const t = w.addText(\"Nothing more ✓\"); t.font = Font.systemFont(12); t.textOpacity = 0.7; }\n  else chunk.forEach(i => { const t = w.addText(\"○ \" + i.title); t.font = Font.systemFont(12); t.lineLimit = 1; });\n  return w;\n}\n\n// ---------- Home Screen ----------\nfunction homeWidget(d) {\n  const w = new ListWidget();\n  w.backgroundColor = new Color(C.bg);\n  w.setPadding(12, 14, 10, 14);\n  const secs = sectionsFor(mode);\n  const fs = fam === \"small\" ? 11 : 12;\n  const lineH = fs + 3.2;\n  const height = fam === \"small\" ? 158 : fam === \"medium\" ? 158 : 354;\n  const cols = fam === \"small\" ? 1 : 2;\n\n  // header\n  const head = w.addStack(); head.centerAlignContent();\n  const ht = head.addText(titleFor(mode)); ht.font = Font.boldSystemFont(fam === \"small\" ? 13 : 14); ht.textColor = new Color(C.text);\n  head.addSpacer(6);\n  if (d && d.items) {\n    const c = counts(d, secs);\n    const ct = head.addText(c.done + \"/\" + c.total); ct.font = Font.boldMonospacedSystemFont(fam === \"small\" ? 12 : 13);\n    ct.textColor = new Color(c.total && c.done === c.total ? C.done : C.muted);\n  }\n  head.addSpacer();\n  if (fam !== \"small\") {\n    const dt = head.addText(new Date().toLocaleDateString(\"en-GB\", { weekday: \"short\", day: \"numeric\", month: \"short\" }));\n    dt.font = Font.mediumSystemFont(11); dt.textColor = new Color(C.muted);\n  }\n  w.addSpacer(6);\n\n  if (!d || !d.items) {\n    const m = w.addText(\"Couldn't load your list. Tap to open it.\"); m.font = Font.systemFont(12); m.textColor = new Color(C.text);\n    w.addSpacer(); return w;\n  }\n\n  // build lines: section label (when showing more than one section) + every task, unticked first\n  const lines = [];\n  secs.forEach(s => {\n    const its = d.items.filter(i => i.section === s);\n    if (!its.length) return;\n    if (secs.length > 1) lines.push({ head: true, text: NAMES[s], col: C[s] });\n    its.filter(i => !i.done).forEach(i => lines.push({ text: i.title, col: C[s], done: false }));\n    its.filter(i => i.done).forEach(i => lines.push({ text: i.title, col: C[s], done: true }));\n  });\n  if (!lines.length) { const m = w.addText(\"Nothing planned for today.\"); m.font = Font.systemFont(12); m.textColor = new Color(C.muted); w.addSpacer(); return w; }\n\n  const perCol = Math.max(3, Math.floor((height - 12 - 10 - 26) / lineH));\n  const cap = perCol * cols;\n  let shown = lines;\n  if (lines.length > cap) { shown = lines.slice(0, cap - 1); shown.push({ more: true, text: \"+\" + (lines.length - cap + 1) + \" more · tap to see all\" }); }\n\n  const body = w.addStack(); body.layoutHorizontally(); body.topAlignContent();\n  const useCols = cols > 1 && shown.length > perCol ? cols : 1;\n  const per = Math.ceil(shown.length / useCols);\n  for (let k = 0; k < useCols; k++) {\n    const col = body.addStack(); col.layoutVertically(); col.spacing = 1.2;\n    shown.slice(k * per, (k + 1) * per).forEach(l => {\n      const row = col.addStack(); row.centerAlignContent(); row.spacing = 4;\n      if (l.head) { const t = row.addText(l.text.toUpperCase()); t.font = Font.boldSystemFont(fs - 2); t.textColor = new Color(l.col); return; }\n      if (l.more) { const t = row.addText(l.text); t.font = Font.italicSystemFont(fs - 1); t.textColor = new Color(C.muted); return; }\n      const m = row.addText(l.done ? \"✓\" : \"○\"); m.font = Font.boldSystemFont(fs); m.textColor = new Color(l.done ? C.done : l.col);\n      const t = row.addText(l.text); t.font = Font.systemFont(fs); t.lineLimit = 1; t.minimumScaleFactor = 0.8;\n      t.textColor = new Color(l.done ? C.dim : C.text);\n    });\n    if (k < useCols - 1) body.addSpacer(10);\n  }\n  w.addSpacer();\n  return w;\n}\n\n// ---------- the tick list (opens when you tap the widget) ----------\nasync function showList() {\n  const table = new UITable(); table.showSeparators = true;\n  let d = await load();\n  const secs = mode === \"work\" ? [\"work\"] : mode === \"leave\" ? [\"leave\"] : mode === \"routine\" ? [\"morning\", \"leave\", \"night\"] : [\"morning\", \"leave\", \"work\", \"night\"];\n  const draw = () => {\n    table.removeAllRows();\n    const top = new UITableRow(); top.isHeader = true; top.height = 64;\n    const sub = d && d.items ? secs.map(s => NAMES[s] + \" \" + counts(d, [s]).done + \"/\" + counts(d, [s]).total).join(\"   ·   \") : \"\";\n    const tt = top.addText(\"Daily List\", sub); tt.titleFont = Font.boldSystemFont(22); tt.subtitleColor = Color.gray();\n    table.addRow(top);\n    if (!d || !d.items) {\n      const r = new UITableRow(); r.addText(\"Couldn't load your list. Check your internet and try again.\"); table.addRow(r);\n    } else {\n      secs.forEach(key => {\n        const its = d.items.filter(i => i.section === key);\n        if (!its.length) return;\n        const h = new UITableRow(); h.isHeader = true; h.height = 40;\n        const ht = h.addText(key === \"work\" || key === \"leave\" ? NAMES[key] : NAMES[key] + \" routine\"); ht.titleColor = new Color(C[key]); ht.titleFont = Font.semiboldSystemFont(15);\n        table.addRow(h);\n        its.forEach(it => {\n          const r = new UITableRow(); r.height = 50; r.dismissOnSelect = false;\n          const mark = r.addText(it.done ? \"✓\" : \"○\"); mark.widthWeight = 12; mark.titleFont = Font.boldSystemFont(20);\n          mark.titleColor = new Color(it.done ? C.done : C[key]);\n          const name = r.addText(it.title); name.widthWeight = 88; name.titleFont = Font.systemFont(16);\n          if (it.done) name.titleColor = Color.gray();\n          r.onSelect = async () => {\n            it.done = !it.done; draw();\n            const res = await toggle(it.id, it.done);\n            if (res && res.items) d = res; else it.done = !it.done;\n            draw();\n          };\n          table.addRow(r);\n        });\n      });\n      if (!d.items.filter(i => secs.includes(i.section)).length) { const r = new UITableRow(); r.addText(\"Nothing planned for today.\"); table.addRow(r); }\n    }\n    const o = new UITableRow(); o.height = 50; o.dismissOnSelect = true;\n    const ot = o.addText(\"Open full list (add or edit plans)\"); ot.titleColor = new Color(C.work);\n    o.onSelect = () => Safari.open(SITE);\n    table.addRow(o);\n    table.reload();\n  };\n  draw();\n  await table.present(false);\n}\n\nif (config.runsInWidget || config.runsInAccessoryWidget) {\n  const d = await load();\n  const w = String(fam).startsWith(\"accessory\") ? lockWidget(d) : homeWidget(d);\n  w.url = \"scriptable:///run/\" + encodeURIComponent(Script.name()) + (mode ? \"?mode=\" + mode : \"\");\n  const ten = new Date(); ten.setHours(10, 0, 30, 0);\n  const soon = new Date(Date.now() + 15 * 60 * 1000);\n  w.refreshAfterDate = ten > new Date() && ten < soon ? ten : soon;\n  Script.setWidget(w);\n} else {\n  await showList();\n}\nScript.complete();\n";
 function widgetMsg(t) { $('widgetMsg').textContent = t; $('widgetMsg').hidden = !t; }
 $('widgetBtn').onclick = async () => {
   if (!settings) return widgetMsg('Still loading. Try again in a moment.');
